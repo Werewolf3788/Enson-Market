@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Breaker Panels — Enson Market</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7f1,#0f1a12);--field:light-dark(#1f5c34,#163f25);--card:light-dark(#fff,#18261b);--ink:light-dark(#14201a,#e9f1ea);--mute:light-dark(#5b6b60,#9fb2a4);--line:light-dark(#dbe4d8,#2a3b2e);--acc:#e2452b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+header{background:var(--field);color:#fff;padding:16px max(4vw,14px) 12px;position:sticky;top:0;z-index:5;box-shadow:0 2px 10px #0003}
+h1{font:700 28px/1.1 system-ui,sans-serif;margin:0 0 10px}
+h1 a{color:#fff;font-size:15px;font-weight:500;margin-left:10px}
+input{width:100%;font:500 18px system-ui;min-height:48px;padding:8px 14px;border-radius:10px;border:0;background:#fff;color:#14201a}
+input:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px}
+.chips button{flex:none;min-height:36px;padding:0 12px;border-radius:99px;border:1px solid #ffffff66;background:transparent;color:#fff;font:500 14px system-ui;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--acc);border-color:var(--acc)}
+main{max-width:900px;margin:0 auto;padding:16px max(4vw,14px) 40px}
+.where{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:15px}
+.where b{display:block;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.where .set{margin:4px 0}.where .me{background:var(--acc);color:#fff;border-radius:6px;padding:0 6px;font-weight:700}
+.hit{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,max-content) 1fr;gap:4px 14px;align-items:center}
+.num{font:700 26px/1.1 system-ui;color:var(--acc);max-width:45vw;grid-row:span 2}
+.lbl{font-weight:600;font-size:17px}
+.sub{grid-column:2;color:var(--mute);font-size:14px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:99px;background:#f5a623;color:#111;margin-left:6px;vertical-align:middle}
+.off{text-decoration:line-through;color:var(--mute)}
+.count,.foot{color:var(--mute);font-size:14px}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:16px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Breaker panels <a href="./">← PLU codes</a></h1>
+  <input type="search" id="q" placeholder="What lost power? e.g. fish tank, coffin case…" autocomplete="off">
+  <div class="chips" id="chips"></div>
+</header>
+<main>
+  <div class="where" id="where"></div>
+  <p class="count" id="count"></p>
+  <div id="list"></div>
+  <p class="foot">Copied from the panel cards (Central Florida Electric, 5/1/2015) and the handwritten notes on them. <span class="tag">hw</span> means a handwritten change; it is shown as the current label. Always check the breaker itself before you flip it.</p>
+</main>
+<script>
+// Panel data from Kevin's photos, Dec 20, 2026. Each circuit: [numbers, label, note]. Note "hw" = handwritten change.
+const P = {
+  LA:{name:'Panel LA',info:'Store lighting, 480/277, from MDP 1. Powerlink remote breakers.',set:1,c:[
+    ['1','Wellness lighting'],['2','Rear perimeter sales lighting','crossed out'],['3','Rear dry sales lighting'],['4','Front perimeter sales lighting','crossed out'],
+    ['5','Front dry sales lighting'],['6','Service lighting','crossed out'],['7','Exterior lighting'],['8','Checkstand lighting','crossed out'],
+    ['9','Produce sales lights','hw'],['10','Grocery light','hw'],['11','Grocery light','hw'],['13','Cooler/freezer lighting'],
+    ['15','Department/office lighting'],['17','Department lighting'],['19','Mech/elec room lighting'],['20','Night lights'],
+    ['21','Stock/receiving lighting'],['23','Grocery lights','hw'],['25','Grocery lights','hw'],['31','Grocery lights','hw'],
+    ['12, 14, 16, 18, 22, 24','Spare']]},
+  P:{name:'Panel P',info:'480/277, from MDP 1.',set:1,c:[
+    ['2-4-6','Baler (30A 3-pole)'],['8-10-12','Compactor (30A 3-pole)'],['1-15 odd, 14-18','Spare']]},
+  MDP1:{name:'MDP 1',info:'Main distribution panel 1, 480Y/277, big cabinet right of Panel P. 1200A main at the bottom.',set:1,c:[
+    ['Left 1','Transformer T2 (25A)'],['Left 2','TVSS surge protector (60A)'],['Left 3','Compressor rack (175A)'],['Left 4','Panel LA (100A)'],
+    ['Left 5','Transformer T1 (600A, feeds the 208/120 side)'],['Right 1','Panel P (200A)'],['Right 2','RTU-1 rooftop AC (125A)'],
+    ['Right 3','RTU-2 rooftop AC (30A)'],['Right 4','RTU-3 rooftop AC'],['Right 5','RTU-4 rooftop AC (~35A)']]},
+  MDP2:{name:'MDP 2',info:'208Y/120 from Transformer T1, big cabinet at the left of the second set. 800A main at the bottom.',set:2,c:[
+    ['Left 1','TVSS surge (30A)'],['Left 2','Panel M (100A)'],['Left 3','Panel F (100A)'],['Left 4','Panel R1 (100A)'],['Left 5','Panel B (200A)'],
+    ['Left 6','Panel LB (200A)'],['Left 7','Panel D (300A)'],['Right 1','Panel A (100A)'],['Right 2','Panel G (100A)'],['Right 3','Panel R2 (100A)']]},
+  LB1:{name:'Panel LB, section 1',info:'Track, case and sign lights, fans. 208/120, from MDP 2.',set:2,c:[
+    ['5, 9','Rear daylight zone track'],['6','Front daylight zone track'],['7, 10, 11','Signage track'],['12','Seating area lighting'],
+    ['13','Produce track'],['15','Produce track','Breaker marked "Leave off"'],['16, 18, 20','Destratification fans'],['17','Wellness accent'],
+    ['27, 29, 31, 33, 35, 37, 39, 41','Case lights'],['28, 32, 34, 36, 40, 42','Case lights'],['1-4, 8, 14, 21-26, 30, 38','Spare']]},
+  LB2:{name:'Panel LB, section 2',info:'208/120, from MDP 2.',set:2,c:[
+    ['44, 46, 47, 49, 50','Case lights'],['48','Case lights','hw "A32"'],['51, 53','Exterior sign lighting'],['54','EF-4 exhaust fan'],['43, 45, 52, 55-60','Spare']]},
+  R1:{name:'Panel R1',info:'Refrigeration: case fans, ice machines, door heat. 208/120, from MDP 2.',set:2,c:[
+    ['1','Produce ice machine'],['2','Freezer','hw, was case fans'],['4','Freezer','hw; "A23" written by it'],['11','Meat ice machine'],
+    ['12','Coffin case','hw, was spare; also "Fans = A1"'],['3, 5, 7, 9, 6, 8, 10, 13','Case fans'],['14, 16, 18, 20, 22, 24, 26, 28','Case fans'],
+    ['23, 25, 27, 29, 31','Case fans'],['15','Grocery freezer door heat'],['17','Grocery freezer heat trace','crossed out'],['19','Food service door heat'],
+    ['21','Food service heat trace','crossed out'],['32','Island cooler / seafood','hw'],['34','Island cooler / meat and seafood','hw'],
+    ['36','Solenoid / walk-in freezer','hw'],['33-41 odd, 38-42','Spare']]},
+  R2:{name:'Panel R2',info:'Cooler evaporators, fish tanks. 208/120, from MDP 2.',set:2,c:[
+    ['1, 5, 7, 11','A.S. heaters'],['2','Meat cooler door heat'],['4','Meat cooler heat trace'],['6','Dairy cooler evaporator'],
+    ['8','Meat/seafood prep evaporator'],['10','Produce cooler evaporator'],['12','Produce prep evaporator'],['14','Cheese cooler evaporator'],
+    ['15','Grinding room evaporator'],['16','Bakery cooler evaporator'],['17','Meat cooler evaporator'],['18','Deli cooler evaporator'],
+    ['19','Split system DS-1'],['20','Compressor rack A control'],['21, 25','Fish tank','hw'],['22, 24, 26, 28','Fish tank','hw'],['23, 27-34','Spare']]},
+};
+const NOLIST = ['M','F','B','D','A','G'];
+const SETS = {1:['Lutron nodes','LA','P','MDP1','Transformer T1'],2:['MDP2','LB1','LB2','R1','R2']};
+const SETNAME = {1:'First set, left to right',2:'Second set, wall facing west, left to right'};
+const short = k => P[k] ? P[k].name.replace('Panel ','').replace(', section ',' sec ') : k;
+
+const q = document.getElementById('q'), chips = document.getElementById('chips');
+let pick = 'all';
+chips.innerHTML = ['all',...Object.keys(P),'none'].map(k =>
+  `<button data-k="${k}" aria-pressed="${k==='all'}">${k==='all'?'All':k==='none'?'No list yet':short(k)}</button>`).join('');
+chips.onclick = e => { const b = e.target.closest('button'); if (!b) return; pick = b.dataset.k;
+  chips.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x===b)); draw(); };
+q.oninput = draw;
+
+function where(k){
+  const set = k && P[k] ? [P[k].set] : [1,2];
+  return set.map(s => `<div class="set"><b>${SETNAME[s]}</b>${SETS[s].map(x =>
+    x===k ? `<span class="me">${short(x)}</span>` : short(x)).join(' › ')}</div>`).join('');
+}
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function row(k, [n, l, note]){
+  const crossed = note === 'crossed out';
+  const hw = note && note.startsWith('hw');
+  return `<div class="hit"><span class="num">${esc(n)}</span><span class="lbl ${crossed?'off':''}">${esc(l)}${hw?'<span class="tag">hw</span>':''}</span>
+    <span class="sub">${esc(P[k].name)}${crossed ? ' · crossed out on the card' : (note||'').replace(/^hw[,;]? ?/,'') ? ' · '+esc(note.replace(/^hw[,;]? ?/,'')) : ''}</span></div>`;
+}
+function draw(){
+  const t = q.value.trim().toLowerCase();
+  const list = document.getElementById('list'), count = document.getElementById('count');
+  document.getElementById('where').innerHTML = where(pick);
+  if (pick === 'none') {
+    count.textContent = '';
+    list.innerHTML = `<div class="empty">Panels ${NOLIST.join(', ')} are fed from MDP 2 but have no circuit list yet. Send photos of their cards to add them.</div>`;
+    return;
+  }
+  const keys = pick === 'all' ? Object.keys(P) : [pick];
+  const hits = [];
+  for (const k of keys) for (const c of P[k].c)
+    if (!t || (c[1]+' '+(c[2]||'')+' '+c[0]+' '+P[k].name).toLowerCase().includes(t)) hits.push([k, c]);
+  let html = '';
+  if (pick !== 'all') html += `<p class="foot">${esc(P[pick].info)}</p>`;
+  html += hits.map(([k, c]) => row(k, c)).join('');
+  if (t && NOLIST.some(x => t === x.toLowerCase() || t === 'panel ' + x.toLowerCase()))
+    html += `<div class="empty">Panel ${t.slice(-1).toUpperCase()} has no circuit list yet.</div>`;
+  list.innerHTML = html || `<div class="empty">Nothing matches "${esc(q.value)}". It may be on panel ${NOLIST.join(', ')}, which have no circuit list yet.</div>`;
+  count.textContent = t || pick !== 'all' ? `${hits.length} match${hits.length===1?'':'es'}` : `${hits.length} circuits on ${keys.length} panels`;
+  // A search that hits one panel shows where that panel is.
+  const one = [...new Set(hits.map(h => h[0]))];
+  if (t && one.length === 1) document.getElementById('where').innerHTML = where(one[0]);
+}
+draw();
+</script>
+</body>
+</html>
